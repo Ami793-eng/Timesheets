@@ -113,6 +113,7 @@ Staff fill in their week (they can save it and come back during the week), publi
   - **Owed:** a swap off with no shift back yet means you owe that colleague a shift; a swap on with no swap off yet means a shift is owed to you. Once both halves are recorded the swap is complete.
   - **Training:** every rostered shift moved to training, newest first, with the number of shifts and hours this leave year. Tap one to open its timesheet.
 - **Moved to training:** on a rostered road or Hub shift that was worked, set **Moved to training? → Yes**. Choose the training (Clinical Hub training, CAD training, Course or Other), and optionally add details. The Roster row keeps the rostered shift, and the notes column reads e.g. "Training: Clinical Hub training (rostered Road 07:00–19:00)". Overtime is never training, so it isn't offered on rest days worked.
+- **TOIL taken:** on a rostered shift choose **What happened → TOIL** (under Leave). Add what it was in lieu of; the box suggests your recent training days and banked rest days. The notes column reads e.g. "TOIL taken – in lieu of Clinical Hub training Tue 08/12/2026".
 - **History:** each sheet keeps a log of what happened to it and when.
 - **Add to Home Screen:** a button in the header installs the app with its own icon, and it opens full screen.
   - **Android / Chrome:** installs in one tap.

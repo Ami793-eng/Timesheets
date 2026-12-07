@@ -12,7 +12,7 @@
 const STORAGE_KEY = "timesheetHub_v1";
 // Bump together with the ?v= numbers in index.html on every release, so phones
 // never mix a new page with an old cached app.js / styles.css.
-const APP_VERSION = "2026.12.07-3";
+const APP_VERSION = "2026.12.07-4";
 
 // Excel row layout, confirmed in the requirements.
 const DAYS = [
@@ -66,6 +66,7 @@ const STATION_SHIFTS = {
 
 const LEAVE_TYPES = [
   "Annual Leave",
+  "TOIL",                       // time off in lieu taken (e.g. for training or banked rest-day work)
   "Parental Leave",
   "Parent's Leave",
   "Self-Certified Sick Leave",
@@ -411,6 +412,18 @@ function topUpMins(d) {
 function restWorkType(d) { return d.workType === undefined ? "ot" : d.workType; }
 function isRestWorked(d) { return d.roster === "rest" && d.actual === "times"; }
 function isBankToil(d) { return isRestWorked(d) && restWorkType(d) === "toil"; }
+// A rostered shift taken off as TOIL (time off in lieu).
+function isToilTaken(d) { return d.roster === "times" && d.actual === "leave" && d.actualLeave === "TOIL" && !d.swap; }
+// Suggestions for "TOIL in lieu of": recent training days and banked rest days, newest first.
+function toilForSuggestions() {
+  const out = [];
+  for (const sh of state.sheets) for (const d of sh.days) {
+    const when = `${DAYS[(parseIso(d.date).getDay() + 6) % 7].short} ${displayDate(d.date)}`;
+    if (isTraining(d) && d.trainingType) out.push([d.date, `in lieu of ${trainingText(d)} ${when}`]);
+    else if (isBankToil(d)) out.push([d.date, `in lieu of rest day worked ${when}`]);
+  }
+  return [...new Map(out.sort((a, b) => b[0].localeCompare(a[0])).map(x => [x[1], x])).values()].slice(0, 12).map(x => x[1]);
+}
 
 // Part leave / part worked: minutes of leave = rostered shift − time worked.
 function partLeaveMins(d) {
@@ -467,6 +480,10 @@ function excelCells(d) {
     const note = d.topUp === "worked"
       ? `${lv} – worked ${d.topFrom}–${d.topTo} (${fmtDur(shiftMins(d.topFrom, d.topTo))})`
       : `${lv} + ${d.topUp === "al" ? "Annual Leave" : "TOIL"} ${fmtDur(tu)}`;
+    c.otReason = c.otReason ? `${c.otReason}; ${note}` : note;
+  }
+  if (isToilTaken(d)) {
+    const note = `TOIL taken${(d.toilNote || "").trim() ? ` – ${d.toilNote.trim()}` : ""}`;
     c.otReason = c.otReason ? `${c.otReason}; ${note}` : note;
   }
   if (isBankToil(d)) {
@@ -1644,6 +1661,14 @@ function dayEditorRest(d, i, { isTimes, isSwap, shiftLen, a }) {
     </div>
     <p class="hint">Overtime columns are filled in as normal; the notes column says “Bank TOIL”.</p>` : ""}` : ""}
 
+
+    ${isToilTaken(d) ? `
+    <div class="field">
+      <label>TOIL in lieu of <span class="opt">optional</span></label>
+      <input type="text" data-f="toilNote" data-i="${i}" value="${esc(d.toilNote || "")}" list="toilFor${i}" placeholder="e.g. in lieu of training Tue 08/12">
+      <datalist id="toilFor${i}">${toilForSuggestions().map(t => `<option value="${esc(t)}">`).join("")}</datalist>
+    </div>
+    <p class="hint">The notes column reads “TOIL taken – ” followed by this note.</p>` : ""}
 
     ${canTrain(d) ? `
     <fieldset class="sub" aria-label="Moved to training?">
