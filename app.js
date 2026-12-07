@@ -12,7 +12,7 @@
 const STORAGE_KEY = "timesheetHub_v1";
 // Bump together with the ?v= numbers in index.html on every release, so phones
 // never mix a new page with an old cached app.js / styles.css.
-const APP_VERSION = "2026.12.07-1";
+const APP_VERSION = "2026.12.07-2";
 
 // Excel row layout, confirmed in the requirements.
 const DAYS = [
@@ -308,7 +308,6 @@ function blankDay(dateIso) {
     swapNote: "",
     training: false,     // rostered shift moved to training
     trainingType: "",
-    trainingBy: "",      // authorised by
     trainingNote: "",
     ot: false,
     otAuto: true,        // false once the user sets overtime by hand
@@ -485,7 +484,7 @@ function excelCells(d) {
   if (isTraining(d) && d.trainingType) {
     const rostered = `${d.rosterLabel && d.rosterLabel !== "Rest Day" ? d.rosterLabel + " " : ""}${d.rosterFrom}–${d.rosterTo}`;
     const extra = d.trainingType !== "Other" && d.trainingNote.trim() ? ` – ${d.trainingNote.trim()}` : "";
-    const note = `Training: ${trainingText(d)} (rostered ${rostered})${extra}${d.trainingBy.trim() ? ` – auth ${d.trainingBy.trim()}` : ""}`;
+    const note = `Training: ${trainingText(d)} (rostered ${rostered})${extra}`;
     c.otReason = c.otReason ? `${c.otReason}; ${note}` : note;
   }
   const isSwap = d.rosterLeave === "Shift Swap" || d.actualLeave === "Shift Swap" || !!d.swap;
@@ -532,7 +531,7 @@ function renderTrainingView() {
     <button type="button" class="card sw-item" data-open="${esc(sheet.id)}">
       <span class="sw-item__top"><strong>${esc(dow)} ${esc(displayDate(d.date))}</strong><span class="chip2 ${d.trainingType ? "chip-training" : "chip-warn"}">${esc(d.trainingType ? trainingText(d) : "Which training?")}</span></span>
       <span class="sw-item__row">Rostered ${esc(rostered)}${(d.trainingNote || "").trim() && d.trainingType !== "Other" ? ` · ${esc(d.trainingNote.trim())}` : ""}</span>
-      <span class="sw-item__row muted">${(d.trainingBy || "").trim() ? `Authorised by ${esc(d.trainingBy.trim())} · ` : ""}${sheet.status === "published" ? "Published" : "Draft"} timesheet</span>
+      <span class="sw-item__row muted">${sheet.status === "published" ? "Published" : "Draft"} timesheet</span>
     </button>`;
     }).join("") : `<p class="hint">No training shifts recorded yet.</p>`}`;
 }
@@ -1662,10 +1661,6 @@ function dayEditorRest(d, i, { isTimes, isSwap, shiftLen, a }) {
       <div class="field">
         <label>${d.trainingType === "Other" ? 'What training <span class="req">required</span>' : 'Details <span class="opt">optional</span>'}</label>
         <input type="text" data-f="trainingNote" data-i="${i}" value="${esc(d.trainingNote)}" placeholder="e.g. new starters, CAD module 2" class="${d.trainingType === "Other" && !d.trainingNote.trim() ? "needs" : ""}">
-      </div>
-      <div class="field">
-        <label>Authorised by <span class="opt">optional</span></label>
-        <input type="text" data-f="trainingBy" data-i="${i}" value="${esc(d.trainingBy)}" placeholder="e.g. Steph Murphy">
       </div>` : ""}
     </fieldset>` : ""}
 
@@ -1789,7 +1784,7 @@ function onDayInput(e) {
   }
 
   // Plain text fields: save without re-rendering (keeps the keyboard open).
-  const textFields = ["otReason", "subsLocation", "subsVehicle", "swapNote", "earlyNote", "lateNote", "partNote", "toilNote", "trainingNote", "trainingBy"];
+  const textFields = ["otReason", "subsLocation", "subsVehicle", "swapNote", "earlyNote", "lateNote", "partNote", "toilNote", "trainingNote"];
   if (textFields.includes(f)) {
     d[f] = el.value;
     if (["otReason", "earlyNote"].includes(f) || (f === "trainingNote" && d.trainingType === "Other")) el.classList.toggle("needs", !el.value.trim());
@@ -1861,7 +1856,7 @@ function onDayInput(e) {
     }
     case "training": {
       d.training = el.value === "yes";
-      for (const k of ["trainingType", "trainingBy", "trainingNote"]) if (typeof d[k] !== "string") d[k] = "";  // days saved before training existed
+      for (const k of ["trainingType", "trainingNote"]) if (typeof d[k] !== "string") d[k] = "";  // days saved before training existed
       break;
     }
     case "topUp": {
@@ -2844,7 +2839,7 @@ function searchText(s) {
   return [
     displayDate(s.weekEnding), s.weekEnding, s.status, amendLabel(s) ? `amended ${amendLabel(s)}` : "", s.sends?.length ? "sent emailed" : "not sent",
     ...(s.sends || []).flatMap(r => [...r.to, ...r.cc].flatMap(x => [x.label, x.name, x.email])),
-    ...s.days.flatMap(d => [d.station, d.rosterLeave, d.actualLeave, d.otReason, d.subsLocation, d.subsVehicle, d.swapNote, d.earlyReason, d.lateReason, isTraining(d) ? `training ${trainingText(d)} ${d.trainingBy}` : ""])
+    ...s.days.flatMap(d => [d.station, d.rosterLeave, d.actualLeave, d.otReason, d.subsLocation, d.subsVehicle, d.swapNote, d.earlyReason, d.lateReason, isTraining(d) ? `training ${trainingText(d)}` : ""])
   ].join(" ").toLowerCase();
 }
 
