@@ -61,7 +61,7 @@ Every email is written for you; you just send it.
 A static web app (no server, no login) that staff use on their phone:
 
 1. **Timesheet:** the week, pre-filled from the roster. Produces the official **NAS timesheet** (from `template.xlsx`) as a locked **PDF**, emailed to managers.
-2. **Records** (was Library): **Timesheets** (published timesheets, history, sends, amended versions), **Forms** (filled HSE forms) and **Swaps** (I owe / Owed to me / completed), with a badge for open swaps.
+2. **Records** (was Library): **Timesheets** (published timesheets, history, sends, amended versions), **Forms** (filled HSE forms), **Swaps** (I owe / Owed to me / completed), with a badge for open swaps, and **Training** (rostered shifts moved to training).
 3. **Leave:** book leave by email, put it on the timesheets and calendar, track annual leave hours and the structured leave blocks.
 4. **Forms:** the official **HSE HR forms** (18 built in), filled with saved details and signature, linked to timesheet leave.
 5. **My details:** profile, signature, roster (fixed or non-rostered), email recipients, leave rules, appearance and backup.
@@ -149,6 +149,7 @@ It installs to the home screen (PWA) and works offline. All data stays **on the 
 - **Leave goes under Actual, never under Rostered.** The Roster row keeps the shift times; the Actual row shows the leave. (Exception: a non-rostered fixed leave day with no shift known goes in both rows.) Leave types: Annual, Parental, Parent's, Self-Certified Sick, Certified Sick, Force Majeure, Study, Examination, Interview, Marriage, Maternity, Additional Maternity; Shift Swap (note in M).
 - **Leave + part shift / meeting:** leave type plus the time worked; leave hours = shift − worked; M reads "Annual Leave 11h – Meeting 10:00–11:00".
 - **Standard-day leave:** some leave pays only a standard day (default **7h 48m**); the rest of a 12h shift is covered by Annual Leave, TOIL or Worked. Configurable in My details → Leave rules. **To confirm with HR (parked).**
+- **Moved to training** (`canTrain`, `isTraining` in `app.js`): on a worked rostered shift (road or Hub), *Moved to training? Yes* records that the shift was moved to training. Fields: Training (Clinical Hub training, CAD training, Course, Other — required), Details, Authorised by. The Roster row keeps the rostered shift; M reads "Training: Clinical Hub training (rostered Road 07:00–19:00) – auth Steph Murphy". **Never on overtime:** rest days worked (OT / TOIL) and swap days don't offer it. Listed in **Records → Training** (latest version of each week, newest first) with counts and hours for the leave year.
 - **Rest day worked:** **Overtime** (reason / incident required) or **TOIL** (M reads "Bank TOIL"); OT From/To always match the actual times.
 - **Subsistence:** From/To, Rate (5 hr / 10 hr), Location (required), Callsign (optional). J reads "Location - CALLSIGN".
 - **15-minute pickers**; **"✓ Done – next day"** folds a day and opens the next; unconfirmed days become Rest Day at publish after one prompt.

@@ -101,7 +101,7 @@ Staff fill in their week (they can save it and come back during the week), publi
 
   The earlier version is marked *superseded*.
 - **Sent log:** each timesheet records **"Sent by email to John Campbell (ORM), Joe Bloggs (DCM), Me · date and time"**. It's shown on the library card and in the History with the full addresses. The time is recorded when you open the email from the app; the app can't see whether you then pressed Send in your mail app.
-- **Records** (was *Library*) has three views at the top:
+- **Records** (was *Library*) has four views at the top:
   - **Timesheets:** search and filter your timesheets (including by who they were sent to), download one again, email it again or revise it.
   - **Forms:** the HSE forms you've filled in, to reopen, resend or change.
   - **Swaps:** open swaps in two groups — **I owe** and **Owed to me** — with completed swaps below as history. Tap a swap to view or edit it, add the other half, or delete it. The Records tab shows a badge with the number of open swaps.
@@ -111,6 +111,8 @@ Staff fill in their week (they can save it and come back during the week), publi
   - **One record, both halves:** each swap is saved once with its own ID. When you open the week that holds the other half, it's filled in automatically with the opposite direction and the colleague's name. Editing or deleting from either half updates the record and both draft timesheets; a deleted half goes back to what your roster says. Published timesheets aren't changed (the app tells you which to revise).
   - **On the timesheet:** a swapped-off day keeps your rostered shift in the Roster row and records *Shift Swap* in the Actual row; a swapped-on day shows the colleague's shift. The notes column reads e.g. "Shift Swap: Swapped off – Pat Murphy (on 18/11)".
   - **Owed:** a swap off with no shift back yet means you owe that colleague a shift; a swap on with no swap off yet means a shift is owed to you. Once both halves are recorded the swap is complete.
+  - **Training:** every rostered shift moved to training, newest first, with the number of shifts and hours this leave year. Tap one to open its timesheet.
+- **Moved to training:** on a rostered road or Hub shift that was worked, set **Moved to training? → Yes**. Choose the training (Clinical Hub training, CAD training, Course or Other), and optionally details and who authorised it. The Roster row keeps the rostered shift, and the notes column reads e.g. "Training: Clinical Hub training (rostered Road 07:00–19:00) – auth Steph Murphy". Overtime is never training, so it isn't offered on rest days worked.
 - **History:** each sheet keeps a log of what happened to it and when.
 - **Add to Home Screen:** a button in the header installs the app with its own icon, and it opens full screen.
   - **Android / Chrome:** installs in one tap.
