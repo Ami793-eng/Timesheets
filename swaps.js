@@ -284,8 +284,10 @@ function renderRecords() {
   $("recTimesheets").hidden = sw.view !== "timesheets";
   $("recForms").hidden = sw.view !== "forms";
   $("recSwaps").hidden = sw.view !== "swaps";
+  if ($("recTraining")) $("recTraining").hidden = sw.view !== "training";
   if (sw.view === "timesheets") renderLibrary();
   else if (sw.view === "forms") { if (typeof renderForms === "function") renderForms(); }
+  else if (sw.view === "training") { if (typeof renderTrainingView === "function") renderTrainingView(); }
   else renderSwapsView();
 }
 

@@ -12,7 +12,7 @@
 const STORAGE_KEY = "timesheetHub_v1";
 // Bump together with the ?v= numbers in index.html on every release, so phones
 // never mix a new page with an old cached app.js / styles.css.
-const APP_VERSION = "2026.11.24-1";
+const APP_VERSION = "2026.12.07-1";
 
 // Excel row layout, confirmed in the requirements.
 const DAYS = [
@@ -101,6 +101,17 @@ const EARLY_REASONS = [
 
 // Why someone started a shift late.
 const LATE_REASONS = ["Compensatory Rest", "Late Start"];
+// A rostered shift moved to training (never overtime: rest days worked stay OT / TOIL).
+const TRAINING_TYPES = ["Clinical Hub training", "CAD training", "Course", "Other"];
+const TRAINING_ROLES = ["Facilitating", "Attending"];
+function canTrain(d) {
+  return d.roster === "times" && !d.swap && ["same", "early", "extended", "late", "times"].includes(d.actual);
+}
+const isTraining = d => !!d.training && canTrain(d);
+function trainingText(d) {
+  const t = d.trainingType === "Other" ? (d.trainingNote.trim() || "Other training") : d.trainingType;
+  return `${d.trainingRole ? `${d.trainingRole} ` : ""}${t || "training"}`;
+}
 
 /* Rotating rosters ---------------------------------------------------- */
 // Shift codes used in the roster grids below.
@@ -296,6 +307,11 @@ function blankDay(dateIso) {
     actualFrom: "",
     actualTo: "",
     swapNote: "",
+    training: false,     // rostered shift moved to training
+    trainingType: "",
+    trainingRole: "",    // Facilitating | Attending
+    trainingBy: "",      // authorised by
+    trainingNote: "",
     ot: false,
     otAuto: true,        // false once the user sets overtime by hand
     otFrom: "",
@@ -468,12 +484,59 @@ function excelCells(d) {
   // "Study Leave form emailed to Steph Murphy 09/11/26 14:32" — on the first day of that leave in the week.
   const formNote = formSentNote(d);
   if (formNote) c.otReason = c.otReason ? `${c.otReason}; ${formNote}` : formNote;
+  if (isTraining(d) && d.trainingType) {
+    const rostered = `${d.rosterLabel && d.rosterLabel !== "Rest Day" ? d.rosterLabel + " " : ""}${d.rosterFrom}–${d.rosterTo}`;
+    const extra = d.trainingType !== "Other" && d.trainingNote.trim() ? ` – ${d.trainingNote.trim()}` : "";
+    const note = `Training: ${trainingText(d)} (rostered ${rostered})${extra}${d.trainingBy.trim() ? ` – auth ${d.trainingBy.trim()}` : ""}`;
+    c.otReason = c.otReason ? `${c.otReason}; ${note}` : note;
+  }
   const isSwap = d.rosterLeave === "Shift Swap" || d.actualLeave === "Shift Swap" || !!d.swap;
   if (isSwap && d.swapNote.trim()) {
     const note = d.swap ? `Shift Swap: ${d.swapNote.trim()}` : `Shift Swap: ${d.swapNote.trim()}`;
     c.otReason = c.otReason ? `${c.otReason}; ${note}` : note;
   }
   return c;
+}
+
+/* ---------- Records → Training ---------- */
+
+// Every rostered shift moved to training, from the latest version of each week, newest first.
+function trainingDays() {
+  const latest = new Map();
+  for (const sh of state.sheets) {
+    const cur = latest.get(sh.weekEnding);
+    if (!cur || (sh.version || 1) > (cur.version || 1)) latest.set(sh.weekEnding, sh);
+  }
+  const out = [];
+  for (const sh of latest.values()) for (const d of sh.days) if (isTraining(d)) out.push({ sheet: sh, d });
+  return out.sort((a, b) => b.d.date.localeCompare(a.d.date));
+}
+
+function renderTrainingView() {
+  const el = $("recTraining");
+  if (!el) return;
+  const list = trainingDays();
+  const ly = typeof leaveYear === "function" ? leaveYear() : { start: `${new Date().getFullYear()}-01-01`, end: `${new Date().getFullYear()}-12-31`, label: String(new Date().getFullYear()) };
+  const thisYear = list.filter(x => x.d.date >= ly.start && x.d.date <= ly.end);
+  const hrs = arr => fmtDur(arr.reduce((n, x) => n + shiftMins(x.d.rosterFrom, x.d.rosterTo), 0));
+  el.innerHTML = `
+    <div class="card"><h2>Training</h2>
+      <p class="muted">Rostered shifts moved to training. Set it on a day under <strong>Moved to training?</strong></p>
+      <div class="calc">
+        <div><span>Leave year ${esc(ly.label)}</span><strong>${thisYear.length} shift${thisYear.length === 1 ? "" : "s"} · ${hrs(thisYear)}</strong></div>
+        <div><span>All recorded</span><strong>${list.length} shift${list.length === 1 ? "" : "s"} · ${hrs(list)}</strong></div>
+      </div>
+    </div>
+    ${list.length ? list.map(({ sheet, d }) => {
+      const dow = DAYS[(parseIso(d.date).getDay() + 6) % 7].short;
+      const rostered = `${d.rosterLabel && d.rosterLabel !== "Rest Day" ? d.rosterLabel + " " : ""}${d.rosterFrom}–${d.rosterTo}${d.rosterLabel === "Road" && d.station ? ` · ${d.station}` : ""}`;
+      return `
+    <button type="button" class="card sw-item" data-open="${esc(sheet.id)}">
+      <span class="sw-item__top"><strong>${esc(dow)} ${esc(displayDate(d.date))}</strong><span class="chip2 ${d.trainingType ? "chip-training" : "chip-warn"}">${esc(d.trainingType ? trainingText(d) : "Which training?")}</span></span>
+      <span class="sw-item__row">Rostered ${esc(rostered)}${(d.trainingNote || "").trim() && d.trainingType !== "Other" ? ` · ${esc(d.trainingNote.trim())}` : ""}</span>
+      <span class="sw-item__row muted">${(d.trainingBy || "").trim() ? `Authorised by ${esc(d.trainingBy.trim())} · ` : ""}${sheet.status === "published" ? "Published" : "Draft"} timesheet</span>
+    </button>`;
+    }).join("") : `<p class="hint">No training shifts recorded yet.</p>`}`;
 }
 
 /* ---------- leave forms emailed → timesheet notes ---------- */
@@ -528,6 +591,7 @@ function daySummary(d) {
     else if (a.kind === "leave") text += ` · ${a.label}`;
     else if (d.roster !== "rest") text += " · not worked";
   }
+  if (isTraining(d)) text += d.trainingType ? ` · Training: ${trainingText(d)}` : " · training – which?";
   return { text, cls: d.roster === "leave" ? "is-leave" : "" };
 }
 
@@ -1387,6 +1451,7 @@ function dayChips(d) {
     const wt = restWorkType(d);
     chips.push([wt === "toil" ? `Bank TOIL ${a.from}–${a.to}` : wt === "ot" ? `Worked OT ${a.from}–${a.to}` : "Worked – OT or TOIL?", wt ? "chip-ot" : "chip-warn"]);
   }
+  if (isTraining(d)) chips.push([d.trainingType ? `Training · ${trainingText(d)}` : "Training – which?", d.trainingType ? "chip-training" : "chip-warn"]);
   if (d.ot && !isRestWorked(d)) chips.push([`OT ${d.otFrom}–${d.otTo}`, "chip-ot"]);
   if (d.ot && !d.otReason.trim() && !isBankToil(d)) chips.push(["Incident no. needed", "chip-warn"]);
   if (d.subs) chips.push(["Subsistence", "chip-subs"]);
@@ -1583,6 +1648,35 @@ function dayEditorRest(d, i, { isTimes, isSwap, shiftLen, a }) {
     <p class="hint">Overtime columns are filled in as normal; the notes column says “Bank TOIL”.</p>` : ""}` : ""}
 
 
+    ${canTrain(d) ? `
+    <fieldset class="sub" aria-label="Moved to training?">
+      <div class="toggle-row"><span class="toggle-row__label">Moved to training?</span>
+      <div class="segmented segmented--compact">
+        <label><input type="radio" name="tr${i}" data-f="training" data-i="${i}" value="no" ${!d.training ? "checked" : ""}> No</label>
+        <label><input type="radio" name="tr${i}" data-f="training" data-i="${i}" value="yes" ${d.training ? "checked" : ""}> Yes</label>
+      </div></div>
+      ${d.training ? `
+      <p class="hint">The rostered ${esc(d.rosterLabel && d.rosterLabel !== "Rest Day" ? d.rosterLabel.toLowerCase() + " " : "")}shift stays in the Roster row; the notes column records the training.</p>
+      <div class="grid-2">
+        <div class="field">
+          <label>Training <span class="req">required</span></label>
+          <select data-f="trainingType" data-i="${i}" class="${d.trainingType ? "" : "needs"}">${opt("", "— Select —", !d.trainingType)}${TRAINING_TYPES.map(t => opt(t, t, d.trainingType === t)).join("")}</select>
+        </div>
+        <div class="field">
+          <label>Facilitating or attending?</label>
+          <select data-f="trainingRole" data-i="${i}">${opt("", "— Select —", !d.trainingRole)}${TRAINING_ROLES.map(t => opt(t, t, d.trainingRole === t)).join("")}</select>
+        </div>
+      </div>
+      <div class="field">
+        <label>${d.trainingType === "Other" ? 'What training <span class="req">required</span>' : 'Details <span class="opt">optional</span>'}</label>
+        <input type="text" data-f="trainingNote" data-i="${i}" value="${esc(d.trainingNote)}" placeholder="e.g. new starters, CAD module 2" class="${d.trainingType === "Other" && !d.trainingNote.trim() ? "needs" : ""}">
+      </div>
+      <div class="field">
+        <label>Authorised by <span class="opt">optional</span></label>
+        <input type="text" data-f="trainingBy" data-i="${i}" value="${esc(d.trainingBy)}" placeholder="e.g. Steph Murphy">
+      </div>` : ""}
+    </fieldset>` : ""}
+
     ${topUpMins(d) ? (() => {
       const tu = topUpMins(d);
       return `
@@ -1703,10 +1797,10 @@ function onDayInput(e) {
   }
 
   // Plain text fields: save without re-rendering (keeps the keyboard open).
-  const textFields = ["otReason", "subsLocation", "subsVehicle", "swapNote", "earlyNote", "lateNote", "partNote", "toilNote"];
+  const textFields = ["otReason", "subsLocation", "subsVehicle", "swapNote", "earlyNote", "lateNote", "partNote", "toilNote", "trainingNote", "trainingBy"];
   if (textFields.includes(f)) {
     d[f] = el.value;
-    if (["otReason", "earlyNote"].includes(f)) el.classList.toggle("needs", !el.value.trim());
+    if (["otReason", "earlyNote"].includes(f) || (f === "trainingNote" && d.trainingType === "Other")) el.classList.toggle("needs", !el.value.trim());
     if (f === "subsVehicle" && e.type === "change") {
       d.subsVehicle = el.value = el.value.trim().toUpperCase();
       rememberVehicle(d.subsVehicle);
@@ -1771,6 +1865,11 @@ function onDayInput(e) {
     }
     case "subs": {
       d.subs = el.value === "yes";
+      break;
+    }
+    case "training": {
+      d.training = el.value === "yes";
+      for (const k of ["trainingType", "trainingRole", "trainingBy", "trainingNote"]) if (typeof d[k] !== "string") d[k] = "";  // days saved before training existed
       break;
     }
     case "topUp": {
@@ -1949,6 +2048,8 @@ function dayErrors(d, i) {
     if (d.roster && d.actual === "times" && !(isTime(d.actualFrom) && isTime(d.actualTo))) errors.push(`${n}: actual start and finish times are needed.`);
     if (isRestWorked(d) && !restWorkType(d)) errors.push(`${n}: choose whether the rest day was worked as Overtime or TOIL.`);
     if (d.roster && d.actual === "leave" && !d.actualLeave) errors.push(`${n}: choose the leave type under Actual.`);
+    if (isTraining(d) && !d.trainingType) errors.push(`${n}: choose which training the shift was moved to (or set Moved to training to No).`);
+    if (isTraining(d) && d.trainingType === "Other" && !d.trainingNote.trim()) errors.push(`${n}: say what the training was.`);
     if (topUpMins(d)) {
       if (!d.topUp) errors.push(`${n}: ${d.actualLeave} covers ${fmtDur(stdDayMins())} — choose how the other ${fmtDur(topUpMins(d))} is covered (Annual Leave, TOIL or worked).`);
       else if (d.topUp === "worked" && !(isTime(d.topFrom) && isTime(d.topTo))) errors.push(`${n}: enter the times you worked to top up the leave.`);
@@ -2751,7 +2852,7 @@ function searchText(s) {
   return [
     displayDate(s.weekEnding), s.weekEnding, s.status, amendLabel(s) ? `amended ${amendLabel(s)}` : "", s.sends?.length ? "sent emailed" : "not sent",
     ...(s.sends || []).flatMap(r => [...r.to, ...r.cc].flatMap(x => [x.label, x.name, x.email])),
-    ...s.days.flatMap(d => [d.station, d.rosterLeave, d.actualLeave, d.otReason, d.subsLocation, d.subsVehicle, d.swapNote, d.earlyReason, d.lateReason])
+    ...s.days.flatMap(d => [d.station, d.rosterLeave, d.actualLeave, d.otReason, d.subsLocation, d.subsVehicle, d.swapNote, d.earlyReason, d.lateReason, isTraining(d) ? `training ${trainingText(d)} ${d.trainingBy}` : ""])
   ].join(" ").toLowerCase();
 }
 
