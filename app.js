@@ -103,14 +103,13 @@ const EARLY_REASONS = [
 const LATE_REASONS = ["Compensatory Rest", "Late Start"];
 // A rostered shift moved to training (never overtime: rest days worked stay OT / TOIL).
 const TRAINING_TYPES = ["Clinical Hub training", "CAD training", "Course", "Other"];
-const TRAINING_ROLES = ["Facilitating", "Attending"];
 function canTrain(d) {
   return d.roster === "times" && !d.swap && ["same", "early", "extended", "late", "times"].includes(d.actual);
 }
 const isTraining = d => !!d.training && canTrain(d);
 function trainingText(d) {
   const t = d.trainingType === "Other" ? (d.trainingNote.trim() || "Other training") : d.trainingType;
-  return `${d.trainingRole ? `${d.trainingRole} ` : ""}${t || "training"}`;
+  return t || "training";
 }
 
 /* Rotating rosters ---------------------------------------------------- */
@@ -309,7 +308,6 @@ function blankDay(dateIso) {
     swapNote: "",
     training: false,     // rostered shift moved to training
     trainingType: "",
-    trainingRole: "",    // Facilitating | Attending
     trainingBy: "",      // authorised by
     trainingNote: "",
     ot: false,
@@ -1657,15 +1655,9 @@ function dayEditorRest(d, i, { isTimes, isSwap, shiftLen, a }) {
       </div></div>
       ${d.training ? `
       <p class="hint">The rostered ${esc(d.rosterLabel && d.rosterLabel !== "Rest Day" ? d.rosterLabel.toLowerCase() + " " : "")}shift stays in the Roster row; the notes column records the training.</p>
-      <div class="grid-2">
-        <div class="field">
-          <label>Training <span class="req">required</span></label>
-          <select data-f="trainingType" data-i="${i}" class="${d.trainingType ? "" : "needs"}">${opt("", "— Select —", !d.trainingType)}${TRAINING_TYPES.map(t => opt(t, t, d.trainingType === t)).join("")}</select>
-        </div>
-        <div class="field">
-          <label>Facilitating or attending?</label>
-          <select data-f="trainingRole" data-i="${i}">${opt("", "— Select —", !d.trainingRole)}${TRAINING_ROLES.map(t => opt(t, t, d.trainingRole === t)).join("")}</select>
-        </div>
+      <div class="field">
+        <label>Training <span class="req">required</span></label>
+        <select data-f="trainingType" data-i="${i}" class="${d.trainingType ? "" : "needs"}">${opt("", "— Select —", !d.trainingType)}${TRAINING_TYPES.map(t => opt(t, t, d.trainingType === t)).join("")}</select>
       </div>
       <div class="field">
         <label>${d.trainingType === "Other" ? 'What training <span class="req">required</span>' : 'Details <span class="opt">optional</span>'}</label>
@@ -1869,7 +1861,7 @@ function onDayInput(e) {
     }
     case "training": {
       d.training = el.value === "yes";
-      for (const k of ["trainingType", "trainingRole", "trainingBy", "trainingNote"]) if (typeof d[k] !== "string") d[k] = "";  // days saved before training existed
+      for (const k of ["trainingType", "trainingBy", "trainingNote"]) if (typeof d[k] !== "string") d[k] = "";  // days saved before training existed
       break;
     }
     case "topUp": {
