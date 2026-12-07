@@ -12,7 +12,7 @@
 const STORAGE_KEY = "timesheetHub_v1";
 // Bump together with the ?v= numbers in index.html on every release, so phones
 // never mix a new page with an old cached app.js / styles.css.
-const APP_VERSION = "2026.12.07-2";
+const APP_VERSION = "2026.12.07-3";
 
 // Excel row layout, confirmed in the requirements.
 const DAYS = [
@@ -664,7 +664,7 @@ function applyRosterValue(d, value, otherStart, otherFinish) {
   if (!value) { d.roster = ""; return; }
   if (value === "rest") {
     d.roster = "rest"; d.rosterLeave = ""; d.rosterFrom = ""; d.rosterTo = "";
-    if (d.actual === "same" || d.actual === "leave") d.actual = "none";
+    if (!["times", "none"].includes(d.actual)) d.actual = "none";
   } else if (value.startsWith("leave:")) {
     d.roster = "leave"; d.rosterLeave = value.slice(6); d.rosterFrom = ""; d.rosterTo = "";
     d.actual = "same";
@@ -1569,7 +1569,7 @@ function dayEditorRest(d, i, { isTimes, isSwap, shiftLen, a }) {
     ${d.roster ? `
     <div class="field">
       <label>What happened</label>
-      <select data-f="actual" data-i="${i}">${actualOpts}</select>
+      <select data-f="actual" data-i="${i}" class="${actualOpts.includes(" selected") ? "" : "needs"}">${actualOpts.includes(" selected") ? "" : opt("", "— Select what happened —", true)}${actualOpts}</select>
       <button type="button" class="link-btn swap-link" data-sw-day="${i}" data-sw-dir="${isTimes ? "off" : "on"}">⇄ Record a shift swap</button>
     </div>` : ""}
 
@@ -1823,6 +1823,7 @@ function onDayInput(e) {
       break;
     }
     case "actual": {
+      if (!el.value) break;   // the "— Select what happened —" placeholder
       if (el.value === "rest-ot" || el.value === "rest-toil") {
         d.actual = "times"; d.workType = el.value === "rest-ot" ? "ot" : "toil"; d.otAuto = true;
         if (!d.actualFrom) { d.actualFrom = ""; d.actualTo = ""; }
